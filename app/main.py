@@ -58,7 +58,18 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title=K.APP, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
-app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="assets")
+
+
+class Fresh(StaticFiles):
+    """The browser asks each time whether a script or style changed, so an update shows at once."""
+
+    async def get_response(self, path, scope):  # noqa: ANN001
+        r = await super().get_response(path, scope)
+        r.headers["Cache-Control"] = "no-cache"
+        return r
+
+
+app.mount("/assets", Fresh(directory=WEB / "assets"), name="assets")
 api = Depends(need_login)
 
 

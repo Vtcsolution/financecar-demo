@@ -82,11 +82,17 @@ export async function finderPage(el) {
   const opts = (o, any) => `<option value="">${any}</option>${Object.entries(o).map(([k, v]) => `<option value="${esc(k)}">${esc(typeof v === "string" ? v : k)}</option>`).join("")}`;
   const legend = Object.entries(d.kinds).map(([k, v]) => `<span style="white-space:nowrap"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${COLOUR[k]}"></span> ${esc(v)}</span>`).join(" &nbsp; ");
   el.innerHTML = head("Lead finder", "Finds car rental and leasing companies, corporate offices, garages and other dealers in Dubai, Abu Dhabi and Sharjah from map data, reads each public website for a contact email, and removes duplicates.")
-    + `<div class="card"><div class="form"><label>City<select id="f-city">${Object.keys(d.cities).map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>
+    + `<div class="card"><h2>How it works</h2><ol class="steps">
+      <li><b>Search.</b> Pick a city and a kind of business. The system asks the map services and brings back name, phone, website, area and map pin.</li>
+      <li><b>Duplicates go.</b> The same business from two map services is kept once.</li>
+      <li><b>Read websites.</b> Press "Read websites for emails". It opens each business's public website and finds a contact email. For other car dealers it also reads the cars and prices they show, which the price estimate uses.</li>
+      <li><b>Email them.</b> Tick the businesses you want and press "Email the chosen ones". The AI writes a personal email for each.</li></ol></div>
+    <div class="card"><div class="form"><label>City<select id="f-city">${Object.keys(d.cities).map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>
       <label>Kind of business<select id="f-kind">${Object.entries(d.kinds).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
       <label>Map source<select id="f-source"><option value="all">All connected</option>${d.sources.map((s) => `<option value="${s.key}"${s.on ? "" : " disabled"}>${esc(s.name)}${s.on ? "" : " (not connected)"}</option>`).join("")}</select></label>
       <button class="btn primary" id="f-search">Search</button></div>
       <p class="muted small" style="margin-top:10px">Free limits used today: ${d.sources.map((s) => `${esc(s.name)} ${num(s.used)} of ${num(s.limit)}${s.on ? "" : " (not connected)"}`).join(" · ")}. Searching stops before a free limit is passed.</p>
+      ${d.sources.some((s) => !s.on) ? '<p class="muted small" style="margin-top:6px">TomTom and Geoapify give the steadiest results and need their free keys on the server. OpenStreetMap needs no key, but its free servers are often busy.</p>' : ""}
       <p id="f-say" class="say" style="margin-top:10px" hidden></p></div>
     <div id="map" style="margin-top:14px"></div>
     <p class="muted small" style="margin-top:8px">${legend}. Map data from OpenStreetMap, TomTom and Geoapify. The 30 businesses marked Sample are made up.</p>
@@ -130,7 +136,9 @@ export async function finderPage(el) {
     ev.target.textContent = "Searching...";
     try {
       const r = await api("/api/finder/search", { city: $("#f-city").value, kind: $("#f-kind").value, source: $("#f-source").value });
-      say(`${r.found} found, ${r.added} new, ${r.same} already known or duplicate. ${Object.entries(r.sources).map(([k, v]) => `${k}: ${v}`).join(". ")}.`);
+      const each = Object.entries(r.sources).map(([k, v]) => `${k}: ${v.replace(/\.$/, "")}`).join(". ");
+      if (r.found) say(`${r.found} found, ${r.added} new, ${r.same} already known or duplicate. ${each}.`);
+      else say(`Nothing came back this time. ${each}.`, true);
       rows = (await api("/api/businesses")).businesses;
       fCity = $("#f-city").value; fKind = $("#f-kind").value;
       $("#t-city").value = fCity; $("#t-kind").value = fKind;
@@ -169,6 +177,13 @@ export async function emailsPage(el, start) {
   el.innerHTML = head("Email automation", "The AI writes a personal email for each business, follows up on day 3 and day 7, stops when someone replies, and counts opened, clicked and replied. Every email has an unsubscribe link.")
     + `<p class="say ${d.mail.connected ? "good" : ""}" style="margin-bottom:14px">${d.mail.connected ? `Emails go out from ${esc(d.mail.address)} (${esc(d.mail.kind)}).`
       : 'No email account is connected, so emails are sample sends: nothing leaves the server. Connect your Gmail, Outlook or SMTP account in <a href="?page=settings">Settings</a>.'}</p>
+    <div class="card" style="margin-bottom:14px"><h2>How it works</h2><ol class="steps">
+      <li><b>Choose businesses.</b> In the Lead finder, tick the businesses and press "Email the chosen ones".</li>
+      <li><b>The AI writes.</b> For each business it writes three emails: the first email, a follow-up for day 3 and a last one for day 7. It uses the business name, kind and area. You can read every email before anything is sent.</li>
+      <li><b>You press Send.</b> The first email goes out from your own email address.</li>
+      <li><b>Follow-ups go by themselves.</b> No answer after 3 days: the second email. No answer after 7 days: the last one.</li>
+      <li><b>It stops by itself.</b> When a business replies or unsubscribes, it gets no more emails. Every email has an unsubscribe link.</li>
+      <li><b>You see the results.</b> Who opened, who clicked, who replied.</li></ol></div>
     <div class="stack">${d.campaigns.map((c) => `<div class="card clickable" data-camp="${c.id}"><div class="row"><h2>${esc(c.name)}</h2>${sampleChip(c.sample)}
       <span class="chip ${c.status === "sending" ? "good" : "warm"}">${STATE[c.status] || esc(c.status)}</span><span class="grow"></span><span class="muted small">${esc(ago(c.at))}</span></div>
       <div class="grid tiles" style="margin-top:12px">${tile(c.businesses, "Businesses")}${tile(c.sent, "Emails sent")}${tile(c.opened, `Opened (${pct(c.opened, c.businesses)})`)}

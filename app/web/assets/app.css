@@ -163,6 +163,9 @@ pre { margin: 0; white-space: pre-wrap; font: inherit; }
 audio { width: 100%; margin-top: 8px; }
 .call-live { border: 2px solid var(--red); border-radius: var(--r); padding: 14px; }
 .call-live .words { max-height: 220px; overflow-y: auto; margin: 10px 0; font-size: 14px; }
+.steps { margin: 8px 0 0; padding-left: 22px; }
+.steps li { padding: 3px 0; }
+.steps li::marker { color: var(--red); font-weight: 900; }
 .conn { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .conn:first-child { border-top: 0; }
 .conn .who { flex: 1; }
