@@ -6,7 +6,7 @@ from collections import Counter
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import crm, finder, jobs, mailer, outreach, voice, whatsapp
+from . import crm, finder, jobs, keys, mailer, outreach, voice, whatsapp
 from . import stock as K
 from .config import settings
 from .models import Business, Call, Campaign, Email, Estimate, Event, Lead, Message, Report, TestDrive
@@ -130,5 +130,5 @@ def connections(db: Session) -> dict:
         {"key": "geoapify", "name": "Geoapify", "what": "Lead finder map data", "on": bool(s.geoapify_api_key), "env": "GEOAPIFY_API_KEY"},
         {"key": "osm", "name": "OpenStreetMap", "what": "Lead finder map data (free, no key needed)", "on": True, "env": ""},
         {"key": "mail", "name": "Email account", "what": "Sends the emails from your own address", "on": mail["connected"], "env": ""},
-    ], "mail": mail, "gmail_ready": mailer.app_ready("gmail"), "outlook_ready": mailer.app_ready("outlook"), "usage": use,
-        "team_whatsapp": bool(s.team_whatsapp), "owner_email": bool(s.owner_email)}
+    ], "mail": mail, "gmail_ready": mailer.app_ready("gmail"), "outlook_ready": mailer.app_ready("outlook"), "usage": use, "keys": keys.listing(db),
+        "webhook": f"{s.public_base_url}/whatsapp/webhook", "team_whatsapp": bool(s.team_whatsapp), "owner_email": bool(s.owner_email)}

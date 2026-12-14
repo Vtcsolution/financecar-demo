@@ -578,3 +578,30 @@ def test_settings_show_connected_or_not_and_never_a_key(user, monkeypatch):
         assert secret not in everything
     monkeypatch.setenv("TOMTOM_API_KEY", "")
     assert {x["key"]: x["on"] for x in user.get("/api/settings").json()["items"]}["tomtom"] is False
+
+
+def test_keys_can_be_added_on_the_settings_page(user, monkeypatch):
+    monkeypatch.setenv("TOMTOM_API_KEY", "")
+    assert {x["key"]: x["on"] for x in user.get("/api/settings").json()["items"]}["tomtom"] is False
+    r = user.post("/api/settings/key", json={"name": "TOMTOM_API_KEY", "value": " my-own-tomtom-key "})
+    assert r.status_code == 200 and "my-own-tomtom-key" not in r.text
+    page = user.get("/api/settings")
+    assert {x["key"]: x["on"] for x in page.json()["items"]}["tomtom"] is True and "my-own-tomtom-key" not in page.text
+    row = next(k for k in page.json()["keys"] if k["name"] == "TOMTOM_API_KEY")
+    assert row["set"] is True and row["here"] is True
+    from app import keys
+    from app.config import settings
+    from app.crm import stored
+    from app.db import session
+    assert settings().tomtom_api_key == "my-own-tomtom-key"
+    with session() as db:
+        assert "my-own-tomtom-key" not in stored(db, "keys")                 # kept encrypted
+        monkeypatch.setenv("TOMTOM_API_KEY", "")
+        keys.load(db)                                                       # after a restart the saved key is used again
+        assert settings().tomtom_api_key == "my-own-tomtom-key"
+    assert user.post("/api/settings/key", json={"name": "ANTHROPIC_API_KEY", "value": "x"}).status_code == 400     # only the listed keys
+    assert user.post("/api/settings/key", json={"name": "SECRET_KEY", "value": "x"}).status_code == 400
+    user.post("/api/settings/key", json={"name": "TOMTOM_API_KEY", "value": ""})
+    assert {x["key"]: x["on"] for x in user.get("/api/settings").json()["items"]}["tomtom"] is False
+    user.post("/api/logout", json={})
+    assert user.post("/api/settings/key", json={"name": "TOMTOM_API_KEY", "value": "x"}).status_code == 401      # not without the login

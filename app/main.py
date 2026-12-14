@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from . import ai, board, chat, crm, finder, jobs, mailer, outreach, pricing, prompts, seed, voice, whatsapp
+from . import ai, board, chat, crm, finder, jobs, keys, mailer, outreach, pricing, prompts, seed, voice, whatsapp
 from . import stock as K
 from .config import settings
 from .db import session
@@ -51,6 +51,7 @@ async def clock() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     with session() as db:
+        keys.load(db)
         seed.seed(db)
     task = asyncio.create_task(clock())
     yield
@@ -532,6 +533,22 @@ def report_run() -> dict:
 def get_settings() -> dict:
     with session() as db:
         return board.connections(db)
+
+
+class Key(BaseModel):
+    name: str = Field(max_length=40)
+    value: str = Field(default="", max_length=600)
+
+
+@app.post("/api/settings/key", dependencies=[api])
+def save_key(body: Key) -> dict:
+    """Add, change or take away a key from the Settings page. The key is kept encrypted and is never sent back."""
+    try:
+        with session() as db:
+            keys.save(db, body.name, body.value)
+            return board.connections(db)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 class Smtp(BaseModel):

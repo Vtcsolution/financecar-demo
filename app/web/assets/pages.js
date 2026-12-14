@@ -92,7 +92,7 @@ export async function finderPage(el) {
       <label>Map source<select id="f-source"><option value="all">All connected</option>${d.sources.map((s) => `<option value="${s.key}"${s.on ? "" : " disabled"}>${esc(s.name)}${s.on ? "" : " (not connected)"}</option>`).join("")}</select></label>
       <button class="btn primary" id="f-search">Search</button></div>
       <p class="muted small" style="margin-top:10px">Free limits used today: ${d.sources.map((s) => `${esc(s.name)} ${num(s.used)} of ${num(s.limit)}${s.on ? "" : " (not connected)"}`).join(" · ")}. Searching stops before a free limit is passed.</p>
-      ${d.sources.some((s) => !s.on) ? '<p class="muted small" style="margin-top:6px">TomTom and Geoapify give the steadiest results and need their free keys on the server. OpenStreetMap needs no key, but its free servers are often busy.</p>' : ""}
+      ${d.sources.some((s) => !s.on) ? '<p class="muted small" style="margin-top:6px">TomTom and Geoapify give the steadiest results. Add their free keys in Settings. OpenStreetMap needs no key, but its free servers are often busy.</p>' : ""}
       <p id="f-say" class="say" style="margin-top:10px" hidden></p></div>
     <div id="map" style="margin-top:14px"></div>
     <p class="muted small" style="margin-top:8px">${legend}. Map data from OpenStreetMap, TomTom and Geoapify. The 30 businesses marked Sample are made up.</p>
@@ -296,9 +296,16 @@ export async function settingsPage(el) {
       <label>Your email address<input name="user" type="email" required autocomplete="off"></label><label>App password<input name="password" type="password" required autocomplete="new-password"></label>
       <label>IMAP server (to see replies)<input name="imap" placeholder="imap.gmail.com"></label><button class="btn primary">Connect</button></form>
     <p class="muted small" style="margin-top:8px">Use an app password, not your normal password. It is kept encrypted and is never shown again.</p>`;
-  el.innerHTML = head("Settings", "What is connected. Keys are kept on the server in the .env file and are never shown here.")
+  const groups = [...new Set(d.keys.map((k) => k.group))];
+  const keyRows = groups.map((g) => `<h3 style="margin:14px 0 4px">${esc(g)}</h3>${g === "WhatsApp" ? `<p class="muted small">In Meta's webhook form use this address: ${esc(d.webhook)}</p>` : ""}
+    ${d.keys.filter((k) => k.group === g).map((k) => `<form class="conn key-form" data-key="${esc(k.name)}"><div class="who"><b>${esc(k.label)}</b><span>${esc(k.hint)}</span></div>
+      <span class="chip ${k.set ? "good" : ""}">${k.set ? "Saved" : "Not set"}</span>
+      <input type="password" autocomplete="off" placeholder="${k.set ? "Paste a new one to change" : "Paste here"}" aria-label="${esc(k.label)}" style="width:210px;margin:0">
+      <button class="btn small primary">Save</button>${k.here ? '<button type="button" class="btn small" data-clear>Take away</button>' : ""}</form>`).join("")}`).join("");
+  el.innerHTML = head("Settings", "What is connected, and where you add your keys. A saved key is kept encrypted and is never shown again.")
     + `<div class="card"><h2>Connections</h2>${d.items.map((x) => `<div class="conn"><div class="who"><b>${esc(x.name)}</b><span>${esc(x.what)}</span></div>
       <span class="chip ${x.on ? "good" : ""}">${x.on ? "Connected" : "Not connected"}</span></div>`).join("")}</div>
+    <div class="card"><h2>Add your keys</h2><p class="muted small" style="margin-top:4px">Paste a key and press Save. It works at once, no restart needed.</p>${keyRows}</div>
     <div class="card"><h2>Your email account</h2><p class="muted small" style="margin:4px 0 12px">Emails to businesses go out from your own address, and replies come to your own inbox.</p>
       ${m.connected ? `<p class="say good">Connected: ${esc(m.address)} (${esc(m.kind)}).</p><p style="margin-top:12px"><button class="btn" id="mail-off">Disconnect</button></p>` : connect}</div>
     <div class="card"><h2>Free map limits today</h2>${Object.entries(d.usage).map(([k, u]) => `<p class="small">${esc(SOURCE[k])}: ${num(u.used)} of ${num(u.limit)} used</p>`).join("")}</div>
@@ -316,5 +323,11 @@ export async function settingsPage(el) {
       });
     });
   }
+  $$(".key-form", el).forEach((f) => {
+    const send = (value) => api("/api/settings/key", { name: f.dataset.key, value }).then(() => { toast(value ? "Saved." : "Taken away."); go("settings"); }).catch((e) => toast(e.message));
+    f.addEventListener("submit", (ev) => { ev.preventDefault(); const v = f.querySelector("input").value.trim(); if (v) send(v); else toast("Paste the key first."); });
+    const clear = f.querySelector("[data-clear]");
+    if (clear) clear.addEventListener("click", () => send(""));
+  });
   $("#samples").addEventListener("click", (ev) => press(ev.target, async () => { await api("/api/settings/samples", {}); toast("Sample data is fresh."); }));
 }

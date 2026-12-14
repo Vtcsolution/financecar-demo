@@ -168,5 +168,6 @@ audio { width: 100%; margin-top: 8px; }
 .steps li::marker { color: var(--red); font-weight: 900; }
 .conn { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .conn:first-child { border-top: 0; }
-.conn .who { flex: 1; }
+.conn .who { flex: 1; min-width: 160px; }
+.key-form { flex-wrap: wrap; }
 .conn .who span { display: block; font-size: 13px; color: var(--grey); }
