@@ -211,15 +211,19 @@ async function campaign(el, id) {
     if (!e) return "All sent";
     return e.due ? `${e.label}: ${when(e.due)}` : e.label;
   };
+  const seen = (b) => {
+    const sent = b.emails.filter((e) => e.sent), last = sent.map((e) => e.opened).filter(Boolean).sort().pop();
+    return last ? `<span class="chip good">Opened</span><br>${esc(ago(last))}` : sent.length ? '<span class="chip">Not opened</span>' : "";
+  };
   const buttons = c.sample ? "" : `<button class="btn small" id="c-write" ${c.status === "writing" ? "disabled" : ""}>Write again</button>
     <button class="btn small primary" id="c-send" ${c.status === "ready" ? "" : "disabled"}>Send first emails</button>`;
   const note = c.status === "writing" ? `<p class="say" style="margin-bottom:12px">The AI is writing: ${esc(c.note)}. This page updates by itself.</p>`
     : c.note && !c.sample ? `<p class="say" style="margin-bottom:12px">${esc(c.note)}.</p>` : "";
   el.innerHTML = head(c.name, `${rows.length} businesses · ${c.sent} emails sent · ${c.opened} opened · ${c.clicked} clicked · ${c.replied} replied · ${c.unsubscribed} unsubscribed`,
     `<button class="btn small" id="c-back">All campaigns</button>${buttons}`) + note
-    + `<div class="table-wrap"><table data-campaign="${esc(id)}"><tr><th>Business</th><th>Kind</th><th>Email</th><th>Status</th><th>Sent</th><th>Next</th><th></th></tr>${
+    + `<div class="table-wrap"><table data-campaign="${esc(id)}"><tr><th>Business</th><th>Kind</th><th>Email</th><th>Status</th><th>Sent</th><th>Opened</th><th>Next</th><th></th></tr>${
       rows.map((b, i) => `<tr><td><b>${esc(b.name)}</b><br><span class="muted small">${esc(place(b))}</span></td><td>${esc(b.kind_name)}</td><td>${esc(b.email)}</td>
-        <td>${statusChip(b.status)}${b.reply ? `<br><span class="small">"${esc(b.reply)}"</span>` : ""}</td><td>${b.emails.filter((e) => e.sent).length} of 3</td>
+        <td>${statusChip(b.status)}${b.reply ? `<br><span class="small">"${esc(b.reply)}"</span>` : ""}</td><td>${b.emails.filter((e) => e.sent).length} of 3</td><td class="small">${seen(b)}</td>
         <td class="small">${esc(next(b))}</td><td><button class="btn small" data-view="${i}">View emails</button></td></tr>`).join("")}</table></div>`;
   $("#c-back").addEventListener("click", () => go("emails"));
   if ($("#c-write")) $("#c-write").addEventListener("click", (ev) => press(ev.target, async () => { await api(`/api/campaigns/${id}/write`, {}); await campaign(el, id); }));
@@ -235,7 +239,7 @@ async function campaign(el, id) {
     const box = drawer(`<h2>${esc(x.name)}</h2><p class="muted">${esc(x.email)} · ${statusChip(x.status)}</p><div class="stack" style="margin-top:12px">
       ${x.emails.map((e) => `<div class="card"><div class="row"><span class="chip">${esc(e.label)}</span>
         ${e.sent ? `<span class="chip good">Sent ${esc(when(e.sent))}${e.real ? "" : " (sample)"}</span>` : '<span class="chip">Not sent yet</span>'}
-        ${e.opened ? '<span class="chip cold">Opened</span>' : ""}${e.clicked ? '<span class="chip warm">Clicked</span>' : ""}</div>
+        ${e.opened ? `<span class="chip good">Opened ${esc(when(e.opened))}</span>` : e.sent ? '<span class="chip">Not opened yet</span>' : ""}${e.clicked ? '<span class="chip warm">Clicked</span>' : ""}</div>
         <h3 style="margin-top:8px">${esc(e.subject || "Not written yet")}</h3><pre class="small" style="margin-top:6px">${esc(e.body)}</pre></div>`).join("")}
       <p class="muted small">Each email ends with a button, the company name and an unsubscribe link, added by the system.</p>
       ${["replied", "unsubscribed"].includes(x.status) ? "" : '<button class="btn" id="mark-reply">Mark as replied (stops the follow-ups)</button>'}</div>`);
