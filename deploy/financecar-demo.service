@@ -1,0 +1,15 @@
+[Unit]
+Description=Finance Car AI CRM demo
+After=network.target postgresql.service
+
+[Service]
+WorkingDirectory=/var/www/financecar-demo
+ExecStart=/var/www/financecar-demo/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8440 --proxy-headers
+Restart=always
+RestartSec=3
+User=www-data
+Group=www-data
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Finance Car AI CRM</title>
+<link rel="icon" href="/assets/fc-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <form id="login-form" class="login-card">
+    <img src="/assets/fc-logo.png" alt="Finance Car Dubai" width="210" height="80">
+    <h1>Finance Car AI CRM</h1>
+    <p class="muted">Sign in to the demo.</p>
+    <label>Email<input id="login-email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="login-password" type="password" autocomplete="current-password" required></label>
+    <p id="login-say" class="say bad" hidden></p>
+    <button class="btn primary wide">Sign in</button>
+  </form>
+</div>
+
+<div id="app" class="app" hidden>
+  <header class="top">
+    <button id="menu-btn" class="icon-btn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <img src="/assets/fc-logo.png" alt="Finance Car Dubai" class="logo">
+    <span class="app-name">AI CRM</span>
+    <span class="grow"></span>
+    <span class="chip sample-chip">Demo: sample data</span>
+    <button id="logout" class="btn small">Sign out</button>
+  </header>
+  <nav id="nav" class="nav"></nav>
+  <div id="shade" class="shade" hidden></div>
+  <main id="main" class="main"></main>
+  <footer class="foot">Demo built by <a id="go-link" href="https://greatodeal.tech" target="_blank" rel="noopener">Greatodeal</a>. Sample data only. <a id="go-wa" href="#" target="_blank" rel="noopener">WhatsApp us</a></footer>
+</div>
+
+<aside id="drawer" class="drawer" hidden><button id="drawer-x" class="icon-btn drawer-x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="drawer-body"></div></aside>
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="/assets/app.js"></script>
+</body>
+</html>
