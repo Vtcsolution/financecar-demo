@@ -247,6 +247,9 @@ def test_answer_checker_catches_an_invented_price():
     assert quiz.check(q, ["172,000"], [], "سعرها AED 172,000 والمسافة 29,000 كم", []) == []
     bad = quiz.check(q, ["172,000"], [], "It is AED 165,000, or about 3,200 a month.", [])
     assert any("does not use the data" in p for p in bad) and any("165,000" in p and "3,200" in p for p in bad)
+    cards = [{"cars": [{"ref": "FC-106", "price_text": "AED 172,000"}]}]
+    assert quiz.check(q, ["172,000"], [], "I have sent you its photo and price.", cards) == []          # the price is on the card the customer sees
+    assert quiz.check(q, ["172,000"], [], "I have sent you its photo and price.", [{"cars": ["- FC-106: price AED 172,000"]}]) != []
     assert quiz.invented("I can do 119k for you", q, []) == [] and quiz.invented("I can do 110k for you", q, []) == [110000]
     assert quiz.invented("Around AED 85,500 to AED 92,500", q, [{"estimate": "AED 85,500 to AED 92,500"}]) == []
     assert quiz.invented("السعر ١١٩٬٠٠٠ درهم", q, []) == [] and quiz.invented("السعر ١٠٥٬٠٠٠ درهم", q, []) == [105000]

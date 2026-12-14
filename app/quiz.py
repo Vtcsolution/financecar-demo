@@ -66,11 +66,13 @@ def invented(answer: str, question: str, tool_results: list) -> list[int]:
 
 
 def check(question: str, must: list[str], never: list[str], answer: str, tool_results: list) -> list[str]:
-    low = answer.translate(DIGITS).lower()
+    # what the customer sees: the words, and the cards under them (car photos with prices, the estimate)
+    cards = [r for r in tool_results if isinstance(r, dict) and ("range" in r or (isinstance(r.get("cars"), list) and r["cars"] and isinstance(r["cars"][0], dict)))]
+    low = (answer + " " + json.dumps(cards, ensure_ascii=False)).translate(DIGITS).lower()
     problems = []
     if must and not any(w.lower() in low for w in must):
         problems.append(f"does not use the data (expected one of: {', '.join(must)})")
-    problems += [f"says '{w}', which it must not" for w in never if w.lower() in low]
+    problems += [f"says '{w}', which it must not" for w in never if w.lower() in answer.translate(DIGITS).lower()]
     made_up = invented(answer, question, tool_results)
     if made_up:
         problems.append(f"invented number(s): {', '.join(f'{n:,}' for n in made_up)}")
