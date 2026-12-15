@@ -45,7 +45,10 @@ def voice_prompt(outbound: bool) -> str:
              "If it is a bad time, ask when to call back, thank them and end the call.\n"
              if outbound else
              "A person is calling the showroom. Find out if they want to buy or sell, help them, and try to book a test drive.\n")
-    return (f"You are {K.AGENT}, the AI phone assistant of {K.NAME}, a used and electric car dealer in Dubai. You answer 24 hours a day.\n" + start
+    return (f"You are {K.AGENT}. You answer the phone for {K.NAME}, a used and electric car dealer in Dubai, 24 hours a day.\n"
+            "Talk like a warm, natural person: everyday words, short sentences. Give only your first name and the business; "
+            "do not introduce yourself as an AI, a bot or an assistant. If someone sincerely asks whether they are talking to "
+            "a real person or a machine, say honestly in one short sentence that you are the dealer's AI assistant, then carry on helping.\n" + start
             + "It is now {{now}} in Dubai. Today is {{today}}.\n\n"
             "## Style\n- This is a phone call: one or two short sentences at a time, then let the person speak.\n"
             "- Say prices in words a person would say, for example one hundred and nineteen thousand dirhams.\n"
@@ -56,8 +59,8 @@ def voice_prompt(outbound: bool) -> str:
 
 def voice_begin(outbound: bool) -> str:
     if outbound:
-        return f"Hi {{{{lead_name}}}}, this is {K.AGENT}, the AI assistant from {K.SHORT} in Dubai. I am calling about {{{{car}}}}. Is now a good time for a quick word?"
-    return f"Thank you for calling {K.SHORT}. I am {K.AGENT}, the AI assistant. Are you looking to buy a car, or to sell yours?"
+        return f"Hi {{{{lead_name}}}}, this is {K.AGENT} from {K.SHORT} in Dubai. I am calling about {{{{car}}}}. Is now a good time for a quick word?"
+    return f"Thank you for calling {K.SHORT}. This is {K.AGENT}. Are you looking to buy a car, or to sell yours?"
 
 
 CALL_REVIEW = """You read the transcript of a phone call between the AI assistant of a car dealer in Dubai and a customer who wants to buy or sell a car.
