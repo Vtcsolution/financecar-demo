@@ -75,7 +75,7 @@ def settings() -> Settings:
         demo_email=_get("DEMO_EMAIL", "demo@financecar.ae").lower(),
         demo_password=_get("DEMO_PASSWORD"),
         anthropic_api_key=_get("ANTHROPIC_API_KEY"),
-        chat_model=_get("CHAT_MODEL", "claude-opus-5-5"),
+        chat_model=_get("CHAT_MODEL", "claude-haiku-5-5"),
         ai_replies_per_day=_int("AI_REPLIES_PER_DAY", 3000),
         retell_api_key=_get("RETELL_API_KEY"),
         retell_public_key=_get("RETELL_PUBLIC_KEY"),

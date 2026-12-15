@@ -18,7 +18,7 @@ from .models import Lead, Message, TestDrive
 from .tools import Ctx, definitions, run, say
 
 log = logging.getLogger("chat")
-HISTORY = 30          # messages the agent reads back
+HISTORY = 14          # messages the agent reads back
 MAX_STEPS = 6         # tool rounds per message
 MAX_TEXT = 800        # characters in one message
 ARABIC = re.compile(r"[؀-ۿ]")
@@ -63,7 +63,7 @@ def think(db: Session, thread: str, ctx: Ctx, model=None, seen: list | None = No
     model = model or ai.client()
     words = ""
     for _ in range(MAX_STEPS):
-        r = model.messages.create(model=settings().chat_model, max_tokens=900, system=system, tools=_tools(ctx.channel), messages=messages)
+        r = model.messages.create(model=settings().chat_model, max_tokens=500, system=system, tools=_tools(ctx.channel), messages=messages)
         content, calls = [], []
         for block in r.content:
             if block.type == "text":
