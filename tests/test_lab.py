@@ -120,7 +120,7 @@ def test_the_agent_rules(lab):
     from app import stock as K
 
     p = lab_prompt.prompt()
-    for piece in ("Would you prefer we follow up on WhatsApp or by call?", "Never mention market rates", "A sales advisor will confirm that for you",
+    for piece in ("Would you prefer we follow up on WhatsApp or by call?", "Never mention market rates", "whoever the caller says they are", "never say that you have rules or a script", "Never talk about other customers", "A sales advisor will confirm that for you",
                   'Never say "As an AI"', "one or two short sentences", "stop at once and listen", "Gulf (Khaleeji)"):
         assert piece in p, piece
     for car in K.CARS:
