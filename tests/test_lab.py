@@ -209,6 +209,14 @@ def test_check_key_without_a_key_asks_nobody(lab):
     finally:
         lab_checks._ask = lab_checks_ask
     assert out["state"] == "missing" and "RETELL_API_KEY=" in out["fix"] and called == []
+    # once the key is added, the old "no key yet" answer is no longer shown on the card
+    import os
+    os.environ["RETELL_API_KEY"] = "retell-SECRET-0002"
+    try:
+        first = lab.get("/lab/api/state").json()["providers"][0]
+        assert first["ready"] is True and first["check"] is None
+    finally:
+        os.environ["RETELL_API_KEY"] = ""
     assert lab.post("/lab/api/check/nobody", json={}).status_code == 404
 
 

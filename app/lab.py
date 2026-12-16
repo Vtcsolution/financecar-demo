@@ -32,6 +32,13 @@ def page() -> FileResponse:
     return FileResponse(WEB / "lab.html", headers={"Cache-Control": "no-store"})
 
 
+def shown_check(last: dict | None, no_key: bool) -> dict | None:
+    """The last key check, unless it is out of date: a "no key yet" answer from before the key was added is not shown."""
+    if no_key or not last or last.get("state") == "missing":
+        return None
+    return last
+
+
 def checklist(provider: str, st: dict, no_key: bool) -> dict:
     """The six lines the client ticks for one provider. Four are worked out; two are ticked by hand."""
     mine = [r for r in st["results"] if r.get("provider") == provider]
@@ -103,7 +110,7 @@ def state() -> dict:
         providers.append({
             "id": p["id"], "name": p["name"], "stack": p["stack"], "ready": not missing, "missing": missing,
             "price": lab_store.price(p["id"]), "credit": float(st["credit"].get(p["id"]) or 0), "used": lab_store.usage(p["id"], st["results"]),
-            "check": st["checks"].get(p["id"]) if not missing else None, "list": checklist(p["id"], st, bool(missing)),
+            "check": shown_check(st["checks"].get(p["id"]), bool(missing)), "list": checklist(p["id"], st, bool(missing)),
         })
     return {"providers": providers, "max_call_seconds": lab_store.max_call_seconds(), "prices_checked": cfg.get("prices_checked", ""),
             "persona": lab_prompt.PERSONA, "results": st["results"]}
