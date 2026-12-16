@@ -19,9 +19,9 @@
     },
     "ultravox": {
       "price_per_minute": 0.05,
-      "price_note": "ultravox.ai/pricing: $0.05 a minute, model and built-in voices included. Billed per 6 seconds.",
+      "price_note": "ultravox.ai/pricing: $0.05 a minute, model and built-in voices included. Billed per 6 seconds. Leave voice empty: the lab picks a voice the plan includes.",
       "model": "ultravox-v0.7",
-      "voice": "Jessica",
+      "voice": "",
       "voice_arabic": ""
     },
     "elevenlabs": {

@@ -162,40 +162,54 @@ def retell(lang: str, max_seconds: int) -> dict:
 
 # ------------------------------------------------------------------ 3. Ultravox: one call made per test, joined with its join address
 
-_ultravox_arabic: list[str] = []
+_ultravox_voices: dict[str, str] = {}
 
 
 def _ultravox_voice(lang: str) -> str:
-    if lang != "ar":
-        return lab_store.option("ultravox", "voice", "Jessica")
-    wanted = lab_store.option("ultravox", "voice_arabic")
+    """A voice the account may use. The free plan includes only Inworld voices, so one of those is picked: female, in the call's language.
+    Empty when none was found: the call then uses Ultravox's own default voice."""
+    wanted = lab_store.option("ultravox", "voice_arabic" if lang == "ar" else "voice")
     if wanted:
         return wanted
-    if not _ultravox_arabic:
+    if lang not in _ultravox_voices:
+        rows: list[dict] = []
         try:
-            found = _send("GET", "https://api.ultravox.ai/api/voices", {"X-API-Key": key("ULTRAVOX_API_KEY")}, params={"primaryLanguage": "ar"})
-            rows = found.get("results", []) if isinstance(found, dict) else found
-            rows = [v for v in rows if isinstance(v, dict) and (v.get("voiceId") or v.get("name"))]
-            rows.sort(key=lambda v: 0 if "female" in json.dumps(v).lower() else 1)
-            if rows:
-                _ultravox_arabic.append(rows[0].get("voiceId") or rows[0]["name"])
+            url, params = "https://api.ultravox.ai/api/voices", {"primaryLanguage": lang}
+            for _ in range(4):      # the list comes in pages
+                found = _send("GET", url, {"X-API-Key": key("ULTRAVOX_API_KEY")}, params=params)
+                rows += [v for v in (found.get("results", []) if isinstance(found, dict) else found) if isinstance(v, dict) and v.get("voiceId")]
+                url, params = (found.get("next") if isinstance(found, dict) else None), None
+                if not url:
+                    break
         except ProviderError:
-            pass
-    return _ultravox_arabic[0] if _ultravox_arabic else lab_store.option("ultravox", "voice", "Jessica")
+            rows = []
+        text = lambda v: json.dumps(v).lower()  # noqa: E731
+        rows = [v for v in rows if "inworld" in text(v)]
+        rows.sort(key=lambda v: 0 if "female" in text(v) or "woman" in text(v) else 1 if "male" not in text(v) else 2)
+        _ultravox_voices[lang] = rows[0]["voiceId"] if rows else ""
+    return _ultravox_voices[lang]
 
 
 def ultravox(lang: str, max_seconds: int) -> dict:
-    call = _send("POST", "https://api.ultravox.ai/api/calls", {"X-API-Key": key("ULTRAVOX_API_KEY")}, {
+    body = {
         "systemPrompt": lab_prompt.prompt(),
         "model": lab_store.option("ultravox", "model", "ultravox-v0.7"),
-        "voice": _ultravox_voice(lang),
         "languageHint": lang,
         "temperature": 0.4,
         "maxDuration": f"{max_seconds}s",
         "firstSpeakerSettings": {"agent": {"text": opening(lang)}},
         # end of turn after about 0.4 s of silence; the caller's voice interrupts the agent after 0.09 s
         "vadSettings": {"turnEndpointDelay": "0.416s", "minimumInterruptionDuration": "0.09s"},
-    })
+    }
+    voice = _ultravox_voice(lang)
+    headers = {"X-API-Key": key("ULTRAVOX_API_KEY")}
+    try:
+        call = _send("POST", "https://api.ultravox.ai/api/calls", headers, {**body, **({"voice": voice} if voice else {})})
+    except ProviderError as e:
+        if not voice or "voice" not in str(e).lower():
+            raise
+        _ultravox_voices[lang] = ""      # this voice is not in the account's plan: use Ultravox's default voice
+        call = _send("POST", "https://api.ultravox.ai/api/calls", headers, body)
     return {"join_url": call["joinUrl"]}
 
 

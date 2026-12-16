@@ -21,6 +21,7 @@ def lab(tmp_path, monkeypatch):
 
     monkeypatch.setattr(lab_store, "STATE", tmp_path / "lab.json")
     lab_providers.retell_calls.clear()
+    lab_providers._ultravox_voices.clear()
     asked: list[dict] = []
 
     def fake(method, url, headers, body=None, params=None):
@@ -33,7 +34,12 @@ def lab(tmp_path, monkeypatch):
             return {"agent_id": "agent_1"}
         if url.endswith("/v3/create-web-call"):
             return {"call_id": "call_1", "access_token": "short-token", "transport": "gateway", "ice_servers": []}
+        if url.endswith("/api/voices"):
+            return {"results": [{"voiceId": "v-other", "name": "Jessica", "provider": "elevenlabs"}, {"voiceId": "v-in-man", "name": "Mark", "description": "male", "definition": {"inworld": {}}},
+                                {"voiceId": "v-in-woman", "name": "Sara", "description": "warm female voice", "definition": {"inworld": {}}}], "next": None}
         if url.endswith("/api/calls"):
+            if (body or {}).get("voice") == "v-refused":
+                raise lab_providers.ProviderError("The provider answered 402: Your plan includes only Inworld voices.")
             return {"callId": "c1", "joinUrl": "wss://join.example/c1"}
         if url.endswith("/agents/create"):
             return {"agent_id": "el_agent"}
@@ -88,6 +94,11 @@ def test_every_provider_starts_a_call_and_no_secret_reaches_the_browser(lab, mon
     ultra = by_url("/api/calls")
     assert ultra[0]["body"]["maxDuration"] == "300s" and ultra[0]["body"]["firstSpeakerSettings"] == {"agent": {"text": lab_prompt.OPENING}}
     assert ultra[1]["body"]["languageHint"] == "ar"
+    assert ultra[0]["body"]["voice"] == "v-in-woman"      # a voice the free plan includes, female
+    from app import lab_providers
+    lab_providers._ultravox_voices["en"] = "v-refused"    # a voice the plan refuses: the call is made again with the default voice
+    assert lab.post("/lab/api/session/ultravox", json={"language": "en"}).status_code == 200
+    assert "voice" not in by_url("/api/calls")[-1]["body"]
     eleven = by_url("/agents/create")[0]["body"]
     assert "interruption" in eleven["conversation_config"]["conversation"]["client_events"]
     assert eleven["platform_settings"]["auth"] == {"enable_auth": True}
