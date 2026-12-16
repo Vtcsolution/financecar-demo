@@ -1,0 +1,48 @@
+{
+  "_how_to_edit": "Change a price_per_minute and save the file; the page shows it on the next reload. Prices are all-in estimates in US dollars from each provider's public price list. A model or voice can be changed here too; the next call uses it.",
+  "prices_checked": "2026-12-16",
+  "max_call_minutes": 5,
+  "elevenlabs_voice_id": "EXAVITQu4vr4xnSDxMaL",
+  "providers": {
+    "vapi": {
+      "price_per_minute": 0.10,
+      "price_note": "vapi.ai/pricing: $0.05 platform fee + Deepgram, OpenAI mini and ElevenLabs at cost. All-in about $0.08 to $0.13.",
+      "llm": "gpt-4.1-mini",
+      "stt": "nova-3",
+      "tts": "eleven_flash_v2_5"
+    },
+    "retell": {
+      "price_per_minute": 0.10,
+      "price_note": "retellai.com/pricing: $0.055 voice infrastructure + LLM + voice. About $0.07 with a platform voice, about $0.10 with an ElevenLabs voice.",
+      "llm": "gpt-4.1-mini",
+      "voice_id": ""
+    },
+    "ultravox": {
+      "price_per_minute": 0.05,
+      "price_note": "ultravox.ai/pricing: $0.05 a minute, model and built-in voices included. Billed per 6 seconds.",
+      "model": "ultravox-v0.7",
+      "voice": "Jessica",
+      "voice_arabic": ""
+    },
+    "elevenlabs": {
+      "price_per_minute": 0.08,
+      "price_note": "elevenlabs.io/pricing/agents: $0.08 a minute on every plan. The LLM is billed separately at cost (small with a lite model).",
+      "llm": "gemini-3.5-flash-lite",
+      "tts": "eleven_flash_v2_5"
+    },
+    "deepgram": {
+      "price_per_minute": 0.075,
+      "price_note": "deepgram.com/pricing: Voice Agent API standard tier $0.075 a minute, pay as you go. Arabic calls use an ElevenLabs voice (own TTS tier $0.056 + ElevenLabs).",
+      "llm": "gpt-4.1-mini",
+      "stt": "nova-3",
+      "voice": "aura-2-thalia-en"
+    },
+    "openai": {
+      "price_per_minute": 0.04,
+      "price_note": "OpenAI pricing: realtime mini is billed per token (audio $10 in / $20 out per 1M). About $0.02 to $0.05 a conversation minute; an estimate, not a listed price.",
+      "model": "gpt-realtime-2.1-mini",
+      "voice": "marin",
+      "transcribe": "gpt-4o-mini-transcribe"
+    }
+  }
+}

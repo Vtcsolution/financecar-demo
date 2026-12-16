@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from . import ai, board, chat, crm, finder, jobs, keys, mailer, outreach, pricing, prompts, seed, voice, whatsapp
+from . import ai, board, chat, crm, finder, jobs, keys, lab, mailer, outreach, pricing, prompts, seed, voice, whatsapp
 from . import stock as K
 from .config import settings
 from .db import session
@@ -71,6 +71,7 @@ class Fresh(StaticFiles):
 
 
 app.mount("/assets", Fresh(directory=WEB / "assets"), name="assets")
+app.include_router(lab.router)      # the AI call agent test lab: /lab, open without login
 api = Depends(need_login)
 
 

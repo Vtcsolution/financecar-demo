@@ -6,6 +6,8 @@ cd /var/www/financecar-demo
 git pull --ff-only
 .venv/bin/pip install -q -r requirements.txt
 .venv/bin/python -m pytest -q -p no:cacheprovider
+# the test lab keeps its saved test calls in data/lab.json
+mkdir -p data && chown www-data:www-data data
 systemctl restart financecar-demo
 # the voice agents read their words and stock from the code: send them the new ones (skipped when voice is not set up)
 grep -q '^RETELL_API_KEY=.' .env && sudo -u www-data .venv/bin/python -m app.voice || true

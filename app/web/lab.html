@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Finance Car AI Call Agent Test Lab</title>
+<link rel="icon" href="/assets/fc-logo.png">
+<link rel="stylesheet" href="/assets/lab.css">
+</head>
+<body>
+<header class="top">
+  <img class="logo" src="/assets/fc-logo.png" alt="Finance Car">
+  <div>
+    <h1>AI Call Agent Test Lab</h1>
+    <p class="muted">Talk to the same sales agent on each voice provider, one at a time, and compare them.</p>
+  </div>
+</header>
+
+<main>
+  <section class="how">
+    <h2>How to test</h2>
+    <ol>
+      <li>Pick a provider that says <b>Ready</b> and press <b>Start call</b>. Allow the microphone.</li>
+      <li>Talk like a customer, in English or Arabic. Try to interrupt the agent while it speaks.</li>
+      <li>Press <b>End call</b>. Give it 1 to 5 stars for "sounds human". The call is saved in the table below.</li>
+    </ol>
+    <div class="lang" role="radiogroup" aria-label="Language of the call">
+      <span>Language of the next call:</span>
+      <label><input type="radio" name="lang" value="en" checked> English</label>
+      <label><input type="radio" name="lang" value="ar"> Arabic (Gulf)</label>
+    </div>
+    <p class="muted small" id="rules"></p>
+  </section>
+
+  <p class="alert" id="alert" hidden></p>
+  <section class="cards" id="cards"></section>
+
+  <section class="table-box">
+    <div class="row">
+      <h2 class="grow">Comparison</h2>
+      <button class="btn plain" id="export" type="button">Download as CSV</button>
+    </div>
+    <h3>Average for each provider</h3>
+    <div class="scroll"><table id="averages"></table></div>
+    <h3>Every test call</h3>
+    <div class="scroll"><table id="results"></table></div>
+  </section>
+</main>
+
+<footer class="foot">Sample cars and sample prices. Demo for Finance Car Vehicle Trading.</footer>
+<script type="module" src="/assets/lab.js"></script>
+</body>
+</html>
