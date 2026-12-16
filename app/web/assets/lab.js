@@ -35,6 +35,20 @@ function meterHtml(p) {
     <div><b data-k="left">${left === null ? 'n/a' : left.toFixed(0) + ' min'}</b><span>minutes left from credit</span></div>`;
 }
 
+function checkHtml(c) {
+  if (!c) return '<span class="muted small">Not checked yet.</span>';
+  const kind = c.state === 'ok' ? 'good' : c.state === 'unknown' ? 'warn' : 'bad';
+  return `<span class="check ${kind}"><b>${esc(c.title)}</b>${c.fix ? ` ${esc(c.fix)}` : ''}</span>`;
+}
+
+async function checkKey(id) {
+  const out = part(id, 'checked');
+  out.innerHTML = '<span class="muted small">Checking...</span>';
+  try {
+    out.innerHTML = checkHtml(await api('check/' + id, {}));
+  } catch (e) { out.innerHTML = `<span class="check bad">${esc(e.message)}</span>`; }
+}
+
 function card(p) {
   const el = document.createElement('article');
   el.className = 'card' + (p.ready ? '' : ' off');
@@ -44,6 +58,7 @@ function card(p) {
     <p class="stack">${esc(p.stack)}</p>
     <button class="btn call" type="button" data-k="call" ${p.ready ? '' : 'disabled'}>${ICON.call}<span>${p.ready ? 'Start call' : 'Add key to enable'}</span></button>
     ${p.ready ? '' : `<p class="small muted">Add ${esc(p.missing.join(' and '))} to the .env file on the server, then restart the demo.</p>`}
+    <div class="keycheck"><button class="btn plain" type="button" data-k="check" ${p.ready ? '' : 'disabled'}>Check key</button><span data-k="checked">${checkHtml(p.check)}</span></div>
     <div class="mic"><span class="bars" data-k="bars"><i></i><i></i><i></i><i></i><i></i></span><span data-k="who">Microphone off</span></div>
     <div class="meter" data-k="meter">${meterHtml(p)}</div>
     <div class="credit">
@@ -55,6 +70,7 @@ function card(p) {
     <div class="talk" data-k="talk" aria-live="polite"><p class="note">The words of the call show here.</p></div>
     <div class="after" data-k="after" hidden></div>`;
   $('[data-k="call"]', el).onclick = () => (live && live.id === p.id ? endCall('you') : startCall(p.id));
+  $('[data-k="check"]', el).onclick = () => checkKey(p.id);
   $('[data-k="save"]', el).onclick = async () => {
     try {
       await api('credit', { provider: p.id, dollars: Number($('[data-k="credit"]', el).value) || 0 });
@@ -145,11 +161,12 @@ async function startCall(id) {
   $('span', button).textContent = 'Connecting';
   part(id, 'after').hidden = true;
   part(id, 'talk').innerHTML = '<p class="note">Connecting. Allow the microphone if the browser asks.</p>';
-  live = { id, lines: new Map(), order: [], replies: [], started: 0, agentTalking: false, lastVoice: 0, userSpoke: false, ended: false, stopMic: null, handle: null, timer: 0 };
+  const language = document.querySelector('input[name="lang"]:checked').value;
+  live = { id, language, lines: new Map(), order: [], replies: [], started: 0, agentTalking: false, lastVoice: 0, userSpoke: false, ended: false, stopMic: null, handle: null, timer: 0 };
   const mine = live;
   try {
     mine.stopMic = await micMeter(id);
-    const session = await api('session/' + id, { language: document.querySelector('input[name="lang"]:checked').value });
+    const session = await api('session/' + id, { language });
     if (mine.ended) return;
     mine.handle = await adapters[id]({
       session,
@@ -209,7 +226,7 @@ async function endCall(why) {
   after.innerHTML = `<p class="muted">Call ended (${esc(why)}). Saving and scoring the lead...</p>`;
   const reply = c.replies.length ? Math.round(c.replies.reduce((a, b) => a + b, 0) / c.replies.length) : null;
   try {
-    const row = await api('result', { provider: c.id, seconds, reply_ms: reply, transcript: c.order.filter(l => l.text).map(l => ({ role: l.role, text: l.text })) });
+    const row = await api('result', { provider: c.id, language: c.language, seconds, reply_ms: reply, transcript: c.order.filter(l => l.text).map(l => ({ role: l.role, text: l.text })) });
     showAfter(c.id, row, why);
   } catch (e) {
     after.innerHTML = `<p class="muted">${esc(e.message)}</p>`;
@@ -247,11 +264,11 @@ function showAfter(id, row, why) {
 function tables() {
   const name = id => (S.providers.find(p => p.id === id) || {}).name || id;
   const rows = [...S.results].reverse();
-  $('#results').innerHTML = `<tr><th>When (UTC)</th><th>Provider</th><th>Length</th><th>Cost</th><th>Reply time</th><th>Sounds human</th><th>Lead</th><th></th></tr>`
-    + (rows.length ? rows.map(r => `<tr><td>${esc(r.at)}</td><td>${esc(name(r.provider))}</td><td>${clock(r.seconds)}</td><td>${money(r.cost)}</td>
+  $('#results').innerHTML = `<tr><th>When (UTC)</th><th>Provider</th><th>Language</th><th>Length</th><th>Cost</th><th>Reply time</th><th>Sounds human</th><th>Lead</th><th></th></tr>`
+    + (rows.length ? rows.map(r => `<tr><td>${esc(r.at)}</td><td>${esc(name(r.provider))}</td><td>${r.language === 'ar' ? 'Arabic' : 'English'}</td><td>${clock(r.seconds)}</td><td>${money(r.cost)}</td>
         <td>${r.reply_ms ? (r.reply_ms / 1000).toFixed(1) + ' s' : 'n/a'}</td><td>${r.rating ? r.rating + ' / 5' : 'not rated'}</td>
         <td class="wrap" dir="auto">${r.lead && r.lead.score ? `${esc(r.lead.score)} ${Number(r.lead.percent) || 0}%: ${esc(r.lead.reason)}` : ''}</td>
-        <td><button class="link" data-del="${r.id}" type="button">Remove</button></td></tr>`).join('') : '<tr><td colspan="8" class="muted">No test call yet.</td></tr>');
+        <td><button class="link" data-del="${r.id}" type="button">Remove</button></td></tr>`).join('') : '<tr><td colspan="9" class="muted">No test call yet.</td></tr>');
   $('#results').querySelectorAll('[data-del]').forEach(b => { b.onclick = async () => { await api('result/' + b.dataset.del, null, 'DELETE').catch(e => alertBox(e.message)); await load(true); }; });
 
   const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -263,6 +280,14 @@ function tables() {
   const best = (key, low) => { const v = tested.map(s => s[key]).filter(x => x !== null && x > 0); return v.length ? (low ? Math.min(...v) : Math.max(...v)) : null; };
   const bReply = best('reply', true), bRating = best('rating', false), bPrice = best('perMin', true);
   const mark = (v, b, text) => (v !== null && b !== null && v === b && tested.length > 1 ? `<span class="best">${text}</span>` : text);
+  const rated = tested.filter(x => x.rating !== null);
+  const q = rated.length ? rated.reduce((a, b) => (b.rating > a.rating ? b : a)) : null;
+  const c = tested.length ? tested.reduce((a, b) => (b.perMin < a.perMin ? b : a)) : null;
+  $('#best').innerHTML = tested.length
+    ? `<p><b>Best for quality:</b> ${q ? `${esc(q.p.name)}, ${q.rating.toFixed(1)} out of 5 for "sounds human"` : 'rate a call from 1 to 5 to see it'}.</p>
+       <p><b>Best for price:</b> ${esc(c.p.name)}, about ${money(c.perMin)} a minute.</p>
+       <p class="small muted">From ${S.results.length} saved test ${S.results.length === 1 ? 'call' : 'calls'} on ${tested.length} of ${S.providers.length} providers. Test every provider in both languages before you decide.</p>`
+    : '<p class="muted">The best provider for quality and for price shows here after the first test calls.</p>';
   $('#averages').innerHTML = '<tr><th>Provider</th><th>Test calls</th><th>Price a minute</th><th>Spent</th><th>Reply time</th><th>Sounds human</th></tr>'
     + sums.map(s => `<tr><td>${esc(s.p.name)}</td><td>${s.n}</td><td>${s.n ? mark(s.perMin, bPrice, money(s.perMin)) : money(s.perMin)}</td><td>${money(s.cost)}</td>
         <td>${s.reply === null ? 'n/a' : mark(s.reply, bReply, (s.reply / 1000).toFixed(1) + ' s')}</td><td>${s.rating === null ? 'not rated' : mark(s.rating, bRating, s.rating.toFixed(1) + ' / 5')}</td></tr>`).join('');
@@ -271,8 +296,8 @@ function tables() {
 $('#export').onclick = () => {
   const name = id => (S.providers.find(p => p.id === id) || {}).name || id;
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [['When (UTC)', 'Provider', 'Seconds', 'Cost ($)', 'Reply time (ms)', 'Sounds human (1-5)', 'Lead', 'Percent', 'Reason'].map(q).join(',')]
-    .concat(S.results.map(r => [r.at, name(r.provider), r.seconds, r.cost, r.reply_ms || '', r.rating || '', (r.lead || {}).score || '', (r.lead || {}).percent ?? '', (r.lead || {}).reason || ''].map(q).join(',')));
+  const lines = [['When (UTC)', 'Provider', 'Language', 'Seconds', 'Cost ($)', 'Reply time (ms)', 'Sounds human (1-5)', 'Lead', 'Percent', 'Reason'].map(q).join(',')]
+    .concat(S.results.map(r => [r.at, name(r.provider), r.language === 'ar' ? 'Arabic' : 'English', r.seconds, r.cost, r.reply_ms || '', r.rating || '', (r.lead || {}).score || '', (r.lead || {}).percent ?? '', (r.lead || {}).reason || ''].map(q).join(',')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' }));
   a.download = 'finance-car-call-agent-tests.csv';
@@ -291,6 +316,17 @@ async function load(keepCards) {
   } else S.providers.forEach(refreshCard);
   tables();
 }
+
+$('#check-all').onclick = async () => {
+  const button = $('#check-all');
+  button.disabled = true;
+  S.providers.forEach(p => { part(p.id, 'checked').innerHTML = '<span class="muted small">Checking...</span>'; });
+  try {
+    const all = await api('check', {});
+    S.providers.forEach(p => { part(p.id, 'checked').innerHTML = checkHtml(all[p.id]); });
+  } catch (e) { alertBox(e.message); }
+  button.disabled = false;
+};
 
 window.addEventListener('beforeunload', () => { if (live && live.handle) live.handle.stop(); });
 load(false);

@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import ai, lab_prompt, lab_providers, lab_store
+from . import ai, lab_checks, lab_guide, lab_prompt, lab_providers, lab_store
 
 log = logging.getLogger("lab")
 WEB = Path(__file__).parent / "web"
@@ -32,6 +32,68 @@ def page() -> FileResponse:
     return FileResponse(WEB / "lab.html", headers={"Cache-Control": "no-store"})
 
 
+def checklist(provider: str, st: dict, no_key: bool) -> dict:
+    """The six lines the client ticks for one provider. Four are worked out; two are ticked by hand."""
+    mine = [r for r in st["results"] if r.get("provider") == provider]
+    ticks = st["ticks"].get(provider) or []
+    return {
+        "key": not no_key and (st["checks"].get(provider) or {}).get("state") == "ok",
+        "english": any(r.get("language", "en") == "en" for r in mine),
+        "arabic": any(r.get("language") == "ar" for r in mine),
+        "interrupt": "interrupt" in ticks,
+        "rated": any(r.get("rating") for r in mine),
+        "cost": "cost" in ticks,
+    }
+
+
+@router.get("/lab/setup")
+def setup_page() -> FileResponse:
+    return FileResponse(WEB / "lab-setup.html", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/lab/setup/AI-Call-Agent-Setup-Guide.pdf")
+def setup_pdf() -> FileResponse:
+    return FileResponse(WEB / "assets" / "AI-Call-Agent-Setup-Guide.pdf", media_type="application/pdf", filename="AI-Call-Agent-Setup-Guide.pdf")
+
+
+@router.get("/lab/api/guide")
+def guide() -> dict:
+    return {"providers": lab_guide.GUIDE, "checked": lab_guide.CHECKED, "safety": lab_guide.SAFETY}
+
+
+@router.post("/lab/api/check/{provider}")
+def check_key(provider: str) -> dict:
+    """Is this provider's key good? One free read-only request from the server. No call is started and no credit is spent."""
+    if provider not in lab_providers.IDS:
+        raise HTTPException(404, "No such provider.")
+    outcome = lab_checks.check(provider)
+    lab_store.set_check(provider, outcome)
+    return outcome
+
+
+@router.post("/lab/api/check")
+def check_all() -> dict:
+    out = {}
+    for p in lab_providers.PROVIDERS:
+        out[p["id"]] = lab_checks.check(p["id"])
+        lab_store.set_check(p["id"], out[p["id"]])
+    return out
+
+
+class Tick(BaseModel):
+    provider: str = Field(max_length=40)
+    item: str = Field(max_length=20)
+    done: bool
+
+
+@router.post("/lab/api/tick")
+def tick(body: Tick) -> dict:
+    if body.provider not in lab_providers.IDS or body.item not in lab_store.TICKS:
+        raise HTTPException(404, "No such line.")
+    lab_store.set_tick(body.provider, body.item, body.done)
+    return {"ok": True}
+
+
 @router.get("/lab/api/state")
 def state() -> dict:
     cfg, st = lab_store.config(), lab_store.state()
@@ -41,6 +103,7 @@ def state() -> dict:
         providers.append({
             "id": p["id"], "name": p["name"], "stack": p["stack"], "ready": not missing, "missing": missing,
             "price": lab_store.price(p["id"]), "credit": float(st["credit"].get(p["id"]) or 0), "used": lab_store.usage(p["id"], st["results"]),
+            "check": st["checks"].get(p["id"]) if not missing else None, "list": checklist(p["id"], st, bool(missing)),
         })
     return {"providers": providers, "max_call_seconds": lab_store.max_call_seconds(), "prices_checked": cfg.get("prices_checked", ""),
             "persona": lab_prompt.PERSONA, "results": st["results"]}
@@ -89,6 +152,7 @@ class Result(BaseModel):
     provider: str = Field(max_length=40)
     seconds: int = Field(ge=1, le=7200)
     reply_ms: int | None = Field(default=None, ge=0, le=60000)
+    language: str = Field(default="en", max_length=5)
     transcript: list[Line] = Field(default_factory=list, max_length=400)
 
 
@@ -119,7 +183,7 @@ def result(body: Result) -> dict:
     seconds = min(body.seconds, lab_store.max_call_seconds() + 30)
     lead, note = review(body.transcript)
     return lab_store.add_result({
-        "provider": body.provider, "seconds": seconds, "cost": round(seconds / 60 * lab_store.price(body.provider), 4),
+        "provider": body.provider, "language": "ar" if body.language == "ar" else "en", "seconds": seconds, "cost": round(seconds / 60 * lab_store.price(body.provider), 4),
         "reply_ms": body.reply_ms, "rating": None, "lead": lead, "lead_note": note,
     })
 

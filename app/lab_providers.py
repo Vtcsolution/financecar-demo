@@ -23,13 +23,13 @@ class ProviderError(RuntimeError):
     pass
 
 
-PROVIDERS = [
-    {"id": "vapi", "name": "Vapi", "stack": "Deepgram speech-to-text, OpenAI mini model, ElevenLabs voice", "keys": ["VAPI_PUBLIC_KEY"]},
+PROVIDERS = [      # in the order the client tests them; Vapi and Deepgram are optional
     {"id": "retell", "name": "Retell AI", "stack": "Retell voice engine with an OpenAI mini model", "keys": ["RETELL_API_KEY"]},
     {"id": "ultravox", "name": "Ultravox", "stack": "Ultravox speech-to-speech model with a built-in voice", "keys": ["ULTRAVOX_API_KEY"]},
-    {"id": "elevenlabs", "name": "ElevenLabs Agents", "stack": "ElevenLabs Conversational AI with a lite model and an ElevenLabs voice", "keys": ["ELEVENLABS_API_KEY"]},
-    {"id": "deepgram", "name": "Deepgram Voice Agent", "stack": "Deepgram Nova speech-to-text, OpenAI mini model, Aura voice", "keys": ["DEEPGRAM_API_KEY"]},
     {"id": "openai", "name": "OpenAI Realtime", "stack": "OpenAI realtime mini model, speech in and speech out", "keys": ["OPENAI_API_KEY"]},
+    {"id": "elevenlabs", "name": "ElevenLabs Agents", "stack": "ElevenLabs Conversational AI with a lite model and an ElevenLabs voice", "keys": ["ELEVENLABS_API_KEY"]},
+    {"id": "vapi", "name": "Vapi", "stack": "Deepgram speech-to-text, OpenAI mini model, ElevenLabs voice", "keys": ["VAPI_PUBLIC_KEY"]},
+    {"id": "deepgram", "name": "Deepgram Voice Agent", "stack": "Deepgram Nova speech-to-text, OpenAI mini model, Aura voice", "keys": ["DEEPGRAM_API_KEY"]},
 ]
 IDS = {p["id"] for p in PROVIDERS}
 

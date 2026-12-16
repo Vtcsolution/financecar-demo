@@ -7,6 +7,40 @@ One open page to talk to the same Finance Car sales agent on six voice AI provid
 
 There is no login. Anyone who has the address can start test calls, and test calls cost money on your provider accounts. Share the address only with the team.
 
+## Set-up guide for the client
+
+- Page: `/lab/setup` (guide, where to paste the keys, and the test checklist).
+- PDF: `/lab/setup/AI-Call-Agent-Setup-Guide.pdf` (the file is `app/web/assets/AI-Call-Agent-Setup-Guide.pdf`).
+- Order: Retell, Ultravox, OpenAI, ElevenLabs, then Vapi and Deepgram as optional.
+- For each provider: what it is, why we test it, the sign-up link, the click path to the key, whether a card or credit is needed and the smallest amount, the `.env` line, and the safety note.
+- The words are in `app/lab_guide.py`. Links, menu names and amounts were checked against each provider's own pages on 16 December 2026. Where the pages did not agree or a name could not be confirmed, the step says where to look. After changing the words, make the PDF again: `pip install fpdf2`, then `python deploy/make_guide_pdf.py`.
+
+## Check key
+
+Each card has **Check key**, and the top of the page has **Check all keys**. The server makes one free, read-only request to the provider. It starts no call and spends no credit. The key stays on the server.
+
+| Result | Meaning | Fix |
+|---|---|---|
+| Key works | The provider accepted the key | Start a test call |
+| Key wrong or expired | The provider refused the key | Create a new key and paste it on its line in `.env`, restart |
+| No credit on the account | The key is fine, the account has nothing to spend | Add credit at the provider |
+| Could not check | The provider did not answer, or the key is real but limited | Read the line on the card |
+
+What each check can see:
+
+| Provider | Request | Wrong key | No credit |
+|---|---|---|---|
+| Retell | list voices | yes | not visible to a key check; the first call says so |
+| Ultravox | account details | yes | yes (free minutes and plan) |
+| OpenAI | list models | yes | only when OpenAI refuses the request; it also warns when the voice model is not on the account |
+| ElevenLabs | plan details, then list agents | yes | yes (plan credits), and whether the key may use Agents |
+| Vapi | list assistants, with the private key | yes | not visible; the public key is checked by the first call |
+| Deepgram | list projects, then the balance | yes | yes, when the key may read the balance |
+
+## Test checklist
+
+On `/lab/setup`, one row for each provider: key works, English call completed, Arabic call completed, interrupting works, rated 1 to 5, cost per minute noted. Four lines fill themselves in from the key check and the saved test calls; "interrupting works" and "cost noted" are ticked by hand. Under the comparison table the lab names the **best provider for quality** (highest "sounds human" average) and the **best for price** (lowest price a minute among the tested ones).
+
 ## 1. Add the keys
 
 Keys are read only from the `.env` file on the server. They are never sent to the browser, printed or logged.
@@ -79,7 +113,7 @@ Reply time is measured in the browser the same way for every provider: from the 
 
 ## Which provider is best: not tested yet
 
-No real test call has been made yet. This machine has no provider keys, and a call needs a person at a microphone. The checks that were run are automatic ones: the page loads, each provider's session is built as its documentation says, and no key reaches the browser (`tests/test_lab.py`).
+No real test call has been made yet. This machine has no provider keys, and a call needs a person at a microphone. The checks that were run are automatic ones: the page loads, each provider's session is built as its documentation says, the key checks read made-up provider answers correctly, and no key reaches the browser (`tests/test_lab.py`).
 
 So the "best human feel" answer has to come from your own calls in the table. What is known before testing, from the public prices checked on 2026-12-16:
 
@@ -104,6 +138,9 @@ Suggested test: two calls on each provider, one English and one Arabic, with the
 ## Files
 
 - `app/lab.py`: the page's routes and sockets
+- `app/lab_checks.py`: the key checks
+- `app/lab_guide.py`, `deploy/make_guide_pdf.py`: the set-up guide and its PDF
+- `app/web/lab-setup.html`, `app/web/assets/lab-setup.js`: the set-up page and checklist
 - `app/lab_providers.py`: the six providers
 - `app/lab_prompt.py`: the agent's persona, rules and stock list
 - `app/lab_store.py`, `lab_config.json`: prices, credit, saved test calls (`data/lab.json`)

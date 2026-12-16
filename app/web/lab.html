@@ -30,6 +30,11 @@
       <label><input type="radio" name="lang" value="en" checked> English</label>
       <label><input type="radio" name="lang" value="ar"> Arabic (Gulf)</label>
     </div>
+    <div class="row">
+      <button class="btn plain" id="check-all" type="button">Check all keys</button>
+      <a class="btn plain" href="/lab/setup">Set-up guide and checklist</a>
+      <span class="small muted">Checking a key is free: no call is started and no credit is spent.</span>
+    </div>
     <p class="muted small" id="rules"></p>
   </section>
 
@@ -41,6 +46,7 @@
       <h2 class="grow">Comparison</h2>
       <button class="btn plain" id="export" type="button">Download as CSV</button>
     </div>
+    <div class="best" id="best"></div>
     <h3>Average for each provider</h3>
     <div class="scroll"><table id="averages"></table></div>
     <h3>Every test call</h3>

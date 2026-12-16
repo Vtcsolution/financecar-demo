@@ -52,9 +52,9 @@ def lab(tmp_path, monkeypatch):
 def test_page_is_open_and_no_provider_is_ready_without_keys(lab):
     assert lab.get("/lab").status_code == 200          # no login
     s = lab.get("/lab/api/state").json()
-    assert [p["id"] for p in s["providers"]] == ["vapi", "retell", "ultravox", "elevenlabs", "deepgram", "openai"]
+    assert [p["id"] for p in s["providers"]] == ["retell", "ultravox", "openai", "elevenlabs", "vapi", "deepgram"]
     assert not any(p["ready"] for p in s["providers"])
-    assert s["providers"][0]["missing"] == ["VAPI_PUBLIC_KEY"]
+    assert s["providers"][4]["missing"] == ["VAPI_PUBLIC_KEY"]
     assert s["max_call_seconds"] == 300
     assert all(p["price"] > 0 for p in s["providers"])
     r = lab.post("/lab/api/session/ultravox", json={})
@@ -162,3 +162,167 @@ def test_the_words_of_a_call_can_only_be_heard_for_calls_the_lab_started(lab, mo
     with pytest.raises(WebSocketDisconnect):
         with lab.websocket_connect("/lab/ws/retell/someone-elses-call") as ws:
             ws.receive_text()
+
+
+# ------------------------------------------------------------------ Check key: made-up provider answers, no network
+
+@pytest.fixture()
+def answers(lab, monkeypatch):
+    """Set what each provider 'answers'; every request the server makes is kept in .asked."""
+    from app import lab_checks
+
+    table: dict[str, tuple] = {}
+    asked: list[dict] = []
+
+    def fake(url, headers, params=None):
+        asked.append({"url": url, "headers": headers})
+        for part, reply in table.items():
+            if part in url:
+                status, data = reply
+                return status, data, json.dumps(data) if data is not None else "unauthorized"
+        return 0, None, ""
+
+    monkeypatch.setattr(lab_checks, "_ask", fake)
+    for k, v in SECRET.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("VAPI_PUBLIC_KEY", "vapi-public-key")
+    lab.table, lab.checks_asked = table, asked
+    return lab
+
+
+def state_of(lab, provider):
+    r = lab.post(f"/lab/api/check/{provider}", json={})
+    assert r.status_code == 200
+    for secret in SECRET.values():
+        assert secret not in r.text                     # the key never comes back
+    return r.json()
+
+
+def test_check_key_without_a_key_asks_nobody(lab):
+    from app import lab_checks
+
+    called = []
+    lab_checks_ask = lab_checks._ask
+    try:
+        lab_checks._ask = lambda *a, **k: called.append(a) or (200, {}, "")
+        out = lab.post("/lab/api/check/retell", json={}).json()
+    finally:
+        lab_checks._ask = lab_checks_ask
+    assert out["state"] == "missing" and "RETELL_API_KEY=" in out["fix"] and called == []
+    assert lab.post("/lab/api/check/nobody", json={}).status_code == 404
+
+
+def test_check_key_good_keys(answers):
+    answers.table.update({
+        "retellai.com/list-voices": (200, [{"voice_id": "v"}]),
+        "ultravox.ai/api/accounts/me": (200, {"freeTimeRemaining": "1500s", "hasActiveSubscription": False}),
+        "openai.com/v1/models": (200, {"data": [{"id": "gpt-realtime-2.1-mini"}, {"id": "gpt-4.1-mini"}]}),
+        "elevenlabs.io/v1/user/subscription": (200, {"tier": "free", "character_count": 1000, "character_limit": 10000}),
+        "elevenlabs.io/v1/convai/agents": (200, {"agents": []}),
+        "vapi.ai/assistant": (200, []),
+        "deepgram.com/v1/projects/p1/balances": (200, {"balances": [{"amount": 187.5, "units": "usd"}]}),
+        "deepgram.com/v1/projects": (200, {"projects": [{"project_id": "p1"}]}),
+    })
+    for provider in ("retell", "ultravox", "openai", "elevenlabs", "vapi", "deepgram"):
+        out = state_of(answers, provider)
+        assert out["state"] == "ok" and out["title"] == "Key works.", (provider, out)
+    assert "25 free minutes" in state_of(answers, "ultravox")["fix"]
+    assert "9,000 credits left" in state_of(answers, "elevenlabs")["fix"]
+    assert "$187.50" in state_of(answers, "deepgram")["fix"]
+    # each key goes only to its own provider, in that provider's own header
+    for a in answers.checks_asked:
+        sent = json.dumps(a["headers"])
+        owner = next(k for k, v in SECRET.items() if v in sent)
+        assert {"RETELL": "retellai.com", "ULTRAVOX": "ultravox.ai", "OPENAI": "openai.com", "ELEVENLABS": "elevenlabs.io", "VAPI": "vapi.ai", "DEEPGRAM": "deepgram.com"}[owner.split("_")[0]] in a["url"]
+    # only free, read-only requests: nothing that starts a call
+    assert not any(word in a["url"] for a in answers.checks_asked for word in ("create", "/calls", "client_secrets", "token", "grant"))
+    # the result is kept for the checklist, and "Check all keys" runs every provider
+    s = answers.get("/lab/api/state").json()
+    assert all(p["list"]["key"] and p["check"]["state"] == "ok" for p in s["providers"])
+    assert set(answers.post("/lab/api/check", json={}).json()) == {"retell", "ultravox", "openai", "elevenlabs", "vapi", "deepgram"}
+
+
+def test_check_key_wrong_or_expired(answers):
+    answers.table.update({
+        "retellai.com": (401, {"status": "error", "message": "Invalid API Key."}),
+        "ultravox.ai": (403, {"detail": "Invalid API key"}),
+        "openai.com": (401, {"error": {"message": "Incorrect API key provided", "code": "invalid_api_key"}}),
+        "elevenlabs.io": (401, {"detail": {"status": "invalid_api_key", "code": "unauthorized", "message": "Invalid API key"}}),
+        "vapi.ai": (401, None),                          # Vapi can answer in plain text, not JSON
+        "deepgram.com": (401, {"category": "UNAUTHORIZED", "message": "Authentication failed."}),
+    })
+    for provider in ("retell", "ultravox", "openai", "elevenlabs", "vapi", "deepgram"):
+        out = state_of(answers, provider)
+        assert out["state"] == "wrong" and out["title"] == "Key wrong or expired." and "Create a new key" in out["fix"], (provider, out)
+    assert answers.get("/lab/api/state").json()["providers"][0]["list"]["key"] is False
+
+
+def test_check_key_no_credit(answers):
+    answers.table.update({
+        "retellai.com": (402, {"status": "error", "message": "Credit balance exhausted, please top up to continue."}),
+        "ultravox.ai": (200, {"freeTimeRemaining": "0s", "hasActiveSubscription": False}),
+        "openai.com": (429, {"error": {"type": "insufficient_quota", "code": "credit_balance_exhausted"}}),
+        "elevenlabs.io/v1/user/subscription": (200, {"tier": "free", "character_count": 10000, "character_limit": 10000}),
+        "vapi.ai": (402, {"message": "no credits"}),
+        "deepgram.com/v1/projects/p1/balances": (200, {"balances": [{"amount": 0}]}),
+        "deepgram.com/v1/projects": (200, {"projects": [{"project_id": "p1"}]}),
+    })
+    for provider in ("retell", "ultravox", "openai", "elevenlabs", "vapi", "deepgram"):
+        out = state_of(answers, provider)
+        assert out["state"] == "no_credit" and out["title"] == "No credit on the account." and out["fix"], (provider, out)
+    assert "$10" in state_of(answers, "retell")["fix"] and "$5" in state_of(answers, "openai")["fix"]
+
+
+def test_check_key_edge_cases(answers):
+    # an Ultravox account on a paid plan is fine with no free minutes left
+    answers.table["ultravox.ai"] = (200, {"freeTimeRemaining": "0s", "hasActiveSubscription": True})
+    assert state_of(answers, "ultravox")["state"] == "ok"
+    # OpenAI: a real key with limited rights is not called "wrong"; a busy limit is not called "no credit"
+    answers.table["openai.com"] = (401, {"error": {"message": "You have insufficient permissions for this operation. Missing scopes: api.model.read"}})
+    assert state_of(answers, "openai")["state"] == "unknown" and "restricted" in state_of(answers, "openai")["title"]
+    answers.table["openai.com"] = (429, {"error": {"type": "rate_limit_exceeded", "code": "rate_limit_exceeded"}})
+    assert state_of(answers, "openai")["state"] == "unknown"
+    answers.table["openai.com"] = (200, {"data": [{"id": "gpt-4.1-mini"}]})
+    out = state_of(answers, "openai")
+    assert out["state"] == "unknown" and "voice model is not on this account" in out["title"]
+    # ElevenLabs: a real key that may not use Agents
+    answers.table.update({"elevenlabs.io/v1/user/subscription": (200, {"character_count": 1, "character_limit": 100}), "elevenlabs.io/v1/convai/agents": (403, {"detail": {"status": "insufficient_permissions"}})})
+    assert "may not use Agents" in state_of(answers, "elevenlabs")["title"]
+    # Deepgram: a key that may not read the balance still works
+    answers.table.update({"deepgram.com/v1/projects/p1/balances": (403, {"err_code": "FORBIDDEN"}), "deepgram.com/v1/projects": (200, {"projects": [{"project_id": "p1"}]})})
+    assert state_of(answers, "deepgram") == {"state": "ok", "title": "Key works.", "fix": ""}
+    # a provider that does not answer says nothing about the key
+    answers.table.clear()
+    out = state_of(answers, "retell")
+    assert out["state"] == "unknown" and out["title"] == "Could not check."
+
+
+def test_check_key_vapi_needs_both_keys(answers, monkeypatch):
+    answers.table["vapi.ai/assistant"] = (200, [])
+    monkeypatch.setenv("VAPI_PUBLIC_KEY", "")
+    out = state_of(answers, "vapi")
+    assert out["state"] == "missing" and "VAPI_PUBLIC_KEY=" in out["fix"]
+    monkeypatch.setenv("VAPI_PUBLIC_KEY", "vapi-public-key")
+    monkeypatch.setenv("VAPI_API_KEY", "")
+    out = state_of(answers, "vapi")
+    assert out["state"] == "unknown" and "VAPI_API_KEY=" in out["fix"]          # a public key cannot be checked without a call
+
+
+def test_setup_page_guide_and_checklist(lab):
+    assert lab.get("/lab/setup").status_code == 200
+    pdf = lab.get("/lab/setup/AI-Call-Agent-Setup-Guide.pdf")
+    assert pdf.status_code == 200 and pdf.content[:5] == b"%PDF-"
+    g = lab.get("/lab/api/guide").json()
+    assert [p["id"] for p in g["providers"]] == ["retell", "ultravox", "openai", "elevenlabs", "vapi", "deepgram"]
+    assert [p["optional"] for p in g["providers"]] == [False, False, False, False, True, True]
+    for p in g["providers"]:
+        assert p["signup"].startswith("https://") and p["steps"] and p["money"] and p["env"] and p["what"] and p["why"]
+    assert "WhatsApp or email" in g["safety"]
+
+    # the checklist: two lines are ticked by hand, the others come from the saved test calls
+    assert lab.post("/lab/api/tick", json={"provider": "ultravox", "item": "interrupt", "done": True}).status_code == 200
+    assert lab.post("/lab/api/tick", json={"provider": "ultravox", "item": "key", "done": True}).status_code == 404
+    row = lab.post("/lab/api/result", json={"provider": "ultravox", "language": "ar", "seconds": 30, "transcript": []}).json()
+    lab.post("/lab/api/rate", json={"id": row["id"], "stars": 5})
+    mine = next(p for p in lab.get("/lab/api/state").json()["providers"] if p["id"] == "ultravox")["list"]
+    assert mine == {"key": False, "english": False, "arabic": True, "interrupt": True, "rated": True, "cost": False}

@@ -41,7 +41,8 @@ def _read() -> dict:
         data = json.loads(STATE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         data = {}
-    return {"credit": data.get("credit") or {}, "results": data.get("results") or [], "agents": data.get("agents") or {}}
+    return {"credit": data.get("credit") or {}, "results": data.get("results") or [], "agents": data.get("agents") or {},
+            "checks": data.get("checks") or {}, "ticks": data.get("ticks") or {}}
 
 
 def _write(data: dict) -> None:
@@ -72,6 +73,26 @@ def set_agent(provider: str, made: dict) -> None:
     with _lock:
         data = _read()
         data["agents"][provider] = made
+        _write(data)
+
+
+def set_check(provider: str, outcome: dict) -> None:
+    """The last key check of a provider: its state, the words shown and when. Never the key."""
+    with _lock:
+        data = _read()
+        data["checks"][provider] = {**outcome, "at": time.strftime("%Y-%m-%d %H:%M", time.gmtime())}
+        _write(data)
+
+
+TICKS = ("interrupt", "cost")      # ticked by hand; the other checklist lines are worked out from the key check and the saved test calls
+
+
+def set_tick(provider: str, item: str, done: bool) -> None:
+    with _lock:
+        data = _read()
+        mine = set(data["ticks"].get(provider) or [])
+        mine.add(item) if done else mine.discard(item)
+        data["ticks"][provider] = sorted(mine)
         _write(data)
 
 

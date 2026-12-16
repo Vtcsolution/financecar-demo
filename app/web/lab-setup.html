@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>AI Call Agent Setup Guide</title>
+<link rel="icon" href="/assets/fc-logo.png">
+<link rel="stylesheet" href="/assets/lab.css">
+</head>
+<body class="guide">
+<header class="top">
+  <img class="logo" src="/assets/fc-logo.png" alt="Finance Car">
+  <div class="grow">
+    <h1>AI Call Agent Setup Guide</h1>
+    <p class="muted">How to get a key from each voice provider and switch it on in the test lab.</p>
+  </div>
+  <a class="btn plain" href="/lab/setup/AI-Call-Agent-Setup-Guide.pdf">Download as PDF</a>
+  <a class="btn plain" href="/lab">Open the test lab</a>
+</header>
+
+<main>
+  <section class="how">
+    <h2>Before you start</h2>
+    <ol>
+      <li>You make one account with each provider you want to test, and create one key there.</li>
+      <li>You paste each key on its own line in the <b>.env</b> file on the demo server, then restart the demo.</li>
+      <li>In the test lab you press <b>Check key</b>. Green means the provider is ready to test.</li>
+    </ol>
+    <p class="safety" id="safety"></p>
+    <p class="small muted" id="checked"></p>
+  </section>
+
+  <section id="steps"></section>
+
+  <section class="how" id="paste">
+    <h2>Where to paste the keys</h2>
+    <ol>
+      <li>On the demo server, open the file <b>/var/www/financecar-demo/.env</b>.</li>
+      <li>Find the line of the provider, for example <code>ULTRAVOX_API_KEY=</code>. Paste the key right after the = sign, with no spaces and no quotes.</li>
+      <li>Save the file, then restart the demo: <code>systemctl restart financecar-demo</code></li>
+      <li>Open the test lab and press <b>Check all keys</b>.</li>
+    </ol>
+  </section>
+
+  <section class="table-box" id="list-box">
+    <div class="row"><h2 class="grow">Test checklist</h2><a class="btn plain" href="/lab">Go to the test lab</a></div>
+    <p class="small muted">Green lines are filled in by the test lab itself. Tick the two other lines yourself when you have checked them.</p>
+    <div class="scroll"><table id="list"></table></div>
+    <div class="best" id="best"></div>
+  </section>
+</main>
+
+<footer class="foot">Finance Car Vehicle Trading. AI Call Agent Test Lab.</footer>
+<script type="module" src="/assets/lab-setup.js"></script>
+</body>
+</html>

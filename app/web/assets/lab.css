@@ -94,3 +94,34 @@ td .best { color: var(--green); font-weight: 800; }
   .top { padding: 12px 14px; }
   h1 { font-size: 19px; }
 }
+
+a.btn { text-decoration: none; }
+.keycheck { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.keycheck .btn { height: 34px; padding: 0 12px; font-size: 14px; flex: none; }
+.check { flex: 1; min-width: 180px; padding: 6px 10px; border-radius: 8px; }
+.check.good { background: var(--green-soft); color: var(--green); }
+.check.bad { background: var(--red-soft); color: var(--red-dark); }
+.check.warn { background: var(--amber-soft); color: var(--amber); }
+.best { margin: 12px 0 4px; padding: 12px 14px; border-radius: 10px; background: var(--soft); border-left: 4px solid var(--red); }
+.best p { margin: 2px 0; }
+#rules { margin-top: 8px; }
+
+/* the set-up guide */
+.guide main { max-width: 980px; }
+.guide .top { flex-wrap: wrap; }
+.step { background: var(--white); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; margin: 16px 0; }
+.step p { margin: 6px 0; }
+.step ol, #paste ol { padding-left: 22px; margin: 6px 0; }
+.step li, #paste li { margin: 4px 0; }
+.step a { color: var(--red); word-break: break-all; }
+.num { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--red); color: var(--white); font-weight: 800; flex: none; }
+code { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font: 14px/1.4 Consolas, "Courier New", monospace; }
+.safety { margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: var(--amber-soft); color: var(--amber); font-weight: 700; font-size: 15px; }
+#paste, #list-box { margin-top: 16px; }
+.state { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.state.yes { background: var(--green-soft); color: var(--green); }
+.state.no { background: var(--soft); color: var(--grey); }
+.tick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; }
+.tick input { width: 18px; height: 18px; accent-color: var(--green); }
+#list th { white-space: normal; min-width: 96px; vertical-align: bottom; }
+@media print { .btn, .foot { display: none; } body { background: #fff; } .step, .how, .table-box { break-inside: avoid; } }
