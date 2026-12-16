@@ -28,6 +28,7 @@
       "price_per_minute": 0.08,
       "price_note": "elevenlabs.io/pricing/agents: $0.08 a minute on every plan. The LLM is billed separately at cost (small with a lite model).",
       "llm": "gemini-3.5-flash-lite",
+      "tts_english": "eleven_flash_v2",
       "tts": "eleven_flash_v2_5"
     },
     "deepgram": {

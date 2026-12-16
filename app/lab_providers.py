@@ -219,36 +219,48 @@ def _eleven(method: str, path: str, body: dict | None = None, params: dict | Non
     return _send(method, f"https://api.elevenlabs.io/v1/convai{path}", {"xi-api-key": key("ELEVENLABS_API_KEY")}, body, params)
 
 
-def eleven_agent(max_seconds: int) -> str:
-    llm, tts, voice = lab_store.option("elevenlabs", "llm", "gemini-3.5-flash-lite"), lab_store.option("elevenlabs", "tts", "eleven_flash_v2_5"), eleven_voice()
-    mark = _fingerprint(lab_prompt.prompt(), llm, tts, voice, max_seconds)
-    with _lock:
-        made = lab_store.agent("elevenlabs")
-        if made.get("mark") == mark and made.get("agent_id"):
-            return made["agent_id"]
-        agent = _eleven("POST", "/agents/create", {
-            "name": "Finance Car test lab",
+def eleven_agent(lang: str, max_seconds: int) -> str:
+    """One agent per language, made once. ElevenLabs wants the v2 voice model for English agents and the v2.5 one for every other language."""
+    llm, voice = lab_store.option("elevenlabs", "llm", "gemini-3.5-flash-lite"), eleven_voice()
+    tts = lab_store.option("elevenlabs", "tts_english", "eleven_flash_v2") if lang == "en" else lab_store.option("elevenlabs", "tts", "eleven_flash_v2_5")
+    slot = "elevenlabs" if lang == "en" else f"elevenlabs_{lang}"
+    mark = _fingerprint(lab_prompt.prompt(), llm, tts, voice, max_seconds, lang)
+
+    def make(model: str) -> dict:
+        return _eleven("POST", "/agents/create", {
+            "name": f"Finance Car test lab ({lang})",
             "conversation_config": {
-                "agent": {"first_message": lab_prompt.OPENING, "language": "en",
+                "agent": {"first_message": opening(lang), "language": lang,
                           "prompt": {"prompt": lab_prompt.prompt(), "llm": llm, "temperature": 0.4}},
-                "tts": {"voice_id": voice, "model_id": tts},
+                "tts": {"voice_id": voice, "model_id": model},
                 "turn": {"turn_timeout": 7, "turn_eagerness": "normal"},
                 # "interruption" must be on for barge-in to work
                 "conversation": {"max_duration_seconds": max(60, max_seconds),
                                  "client_events": ["audio", "interruption", "user_transcript", "agent_response", "agent_response_correction"]},
-                "language_presets": {"ar": {"overrides": {"agent": {"first_message": lab_prompt.OPENING_AR}}}},
             },
             "platform_settings": {
                 "auth": {"enable_auth": True},      # a call needs a token made by this server
                 "overrides": {"conversation_config_override": {"agent": {"first_message": True, "language": True}}},
             },
         })
-        lab_store.set_agent("elevenlabs", {"mark": mark, "agent_id": agent["agent_id"]})
+
+    with _lock:
+        made = lab_store.agent(slot)
+        if made.get("mark") == mark and made.get("agent_id"):
+            return made["agent_id"]
+        try:
+            agent = make(tts)
+        except ProviderError as e:
+            if "turbo or flash" not in str(e).lower():
+                raise
+            # the provider names the voice model family this language must use: take the other one
+            agent = make("eleven_flash_v2" if tts.endswith("_5") else "eleven_flash_v2_5")
+        lab_store.set_agent(slot, {"mark": mark, "agent_id": agent["agent_id"]})
         return agent["agent_id"]
 
 
 def elevenlabs(lang: str, max_seconds: int) -> dict:
-    token = _eleven("GET", "/conversation/token", params={"agent_id": eleven_agent(max_seconds)})
+    token = _eleven("GET", "/conversation/token", params={"agent_id": eleven_agent(lang, max_seconds)})
     return {"token": token["token"], "language": lang, "first_message": opening(lang)}
 
 

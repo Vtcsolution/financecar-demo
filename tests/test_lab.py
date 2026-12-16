@@ -87,7 +87,7 @@ def test_every_provider_starts_a_call_and_no_secret_reaches_the_browser(lab, mon
 
     by_url = lambda end: [a for a in lab.asked if a["url"].endswith(end)]  # noqa: E731
     # the agent is made once, then reused; a call is made per test
-    assert len(by_url("/create-agent")) == 1 and len(by_url("/v3/create-web-call")) == 2 and len(by_url("/agents/create")) == 1
+    assert len(by_url("/create-agent")) == 1 and len(by_url("/v3/create-web-call")) == 2 and len(by_url("/agents/create")) == 2      # ElevenLabs: one agent per language
     agent = by_url("/create-agent")[0]["body"]
     assert agent["voice_id"] == "v-woman" and agent["interruption_sensitivity"] == 1 and agent["max_call_duration_ms"] == 300000
     assert by_url("/v3/create-web-call")[1]["body"]["agent_override"] == {"agent": {"language": "ar-SA"}, "retell_llm": {"begin_message": lab_prompt.OPENING_AR}}
@@ -102,6 +102,9 @@ def test_every_provider_starts_a_call_and_no_secret_reaches_the_browser(lab, mon
     eleven = by_url("/agents/create")[0]["body"]
     assert "interruption" in eleven["conversation_config"]["conversation"]["client_events"]
     assert eleven["platform_settings"]["auth"] == {"enable_auth": True}
+    made = {b["body"]["conversation_config"]["agent"]["language"]: b["body"]["conversation_config"]["tts"]["model_id"] for b in by_url("/agents/create")}
+    assert made["en"] == "eleven_flash_v2"                # English agents must use the v2 voice model
+    assert made["ar"] == "eleven_flash_v2_5"
     oai = by_url("/realtime/client_secrets")[0]["body"]
     assert oai["expires_after"]["seconds"] == 60 and oai["session"]["audio"]["input"]["turn_detection"]["interrupt_response"] is True
     # the same persona, opening line and rules everywhere
